@@ -1,4 +1,4 @@
-"""Build the offline HTML report. Run after the audit:  python -m src.report"""
+"""Build the offline HTML report. Run after audit and calibrate:  python -m src.report"""
 import base64
 from pathlib import Path
 
@@ -22,7 +22,7 @@ img{max-width:100%;background:#fff}
 </style></head><body>
 <h1>NIR calibration transfer across scanners</h1>
 <div class="status"><strong>Recommendation: not yet available.</strong>
-Only the data audit is complete. No model has been fitted, so nothing here supports a deployment decision.</div>
+Source-scanner calibration is tested, but transfer to a new scanner is not, so nothing here supports a deployment decision.</div>
 
 <h2>Data</h2>
 <p>30 samples, 7 scanners, 3 scans each, 257 channels: 630 scans. 504 scans have reference values and
@@ -45,15 +45,24 @@ These cases are recorded for review, not removed.</p>__repeats__
 <li>Columns with blank names (from trailing commas) are dropped.</li>
 <li>No scans are excluded.</li>
 </ul>
+<h2>Split design</h2>
+<p>Six outer folds of 4 samples. All scanners and repeats of a sample stay together.
+Component counts are chosen by grouped 5-fold CV inside each training set.</p>__splits__
+<h2>Validation on source scanners</h2>
+<p>Errors are in percentage points; bias is prediction minus reference.</p>__summary__
+<h3>By scanner</h3>__byscanner__
+<h3>Stability over 10 different fold assignments (RMSEP)</h3>__seeds__
+<h2>Leakage check (diagnostic only)</h2>
+<p>Same scan-level PLS model with 8 components. A random scan split shares samples between training and test.</p>__leakage__
 <h2>Still to come</h2>
-<p>Split design, validation metrics, prediction plot with sample IDs on hover, residuals by scanner,
-paired transfer comparison and the deployment recommendation.</p>
+<p>Prediction plot with sample IDs on hover, residuals by scanner, paired transfer comparison
+and the deployment recommendation.</p>
 </body></html>
 """
 
 
 def table(name, rows=None):
-    df = pd.read_csv(OUT / f"audit_{name}.csv")
+    df = pd.read_csv(OUT / f"{name}.csv")
     if rows:
         df = df.head(rows)
     return f'<div class="wrap">{df.to_html(index=False, border=0)}</div>'
@@ -66,10 +75,15 @@ def figure(name, alt):
 
 def main():
     parts = {
-        "__join__": table("join"),
-        "__values__": table("values"),
-        "__repeats__": table("repeats", rows=8),
-        "__scanners__": table("scanners"),
+        "__splits__": table("splits"),
+        "__summary__": table("cv_summary"),
+        "__byscanner__": table("cv_by_scanner"),
+        "__seeds__": table("seed_check"),
+        "__leakage__": table("leakage"),
+        "__join__": table("audit_join"),
+        "__values__": table("audit_values"),
+        "__repeats__": table("audit_repeats", rows=8),
+        "__scanners__": table("audit_scanners"),
         "__fig_repeats__": figure("repeats.png", "Repeats of sample 1 within and across scanners"),
         "__fig_all__": figure("all_spectra.png", "All spectra from the five source scanners"),
     }

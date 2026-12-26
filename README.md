@@ -3,7 +3,7 @@
 Predict **TLC/SUM** and **Starch/SUM** from near-infrared reflectance spectra, and decide whether an
 existing calibration can be used on a new scanner unchanged, needs correction, or needs more samples.
 
-> **Status:** data audit complete. No model has been fitted and there is no recommendation yet.
+> **Status:** audit and source calibration complete. Transfer is not tested yet, so there is no recommendation.
 
 ## Data
 
@@ -39,6 +39,7 @@ pip install -r requirements.txt
 
 ```bash
 python -m src.audit      # tables and figures in outputs/
+python -m src.calibrate  # validation, leakage check
 python -m src.report     # report.html (works offline)
 python -m pytest -q
 ```
@@ -49,8 +50,11 @@ python -m pytest -q
 data/                    input files
 src/load_data.py         parsing, validation, join with references
 src/audit.py             audit tables and figures
+src/splits.py            grouped folds
+src/models.py            SNV, PLS, component selection
+src/calibrate.py         nested CV and leakage check
 src/report.py            HTML report
-tests/test_load_data.py  parsing and data integrity tests
+tests/                   parsing, data, split and SNV tests
 ```
 
 ## Audit findings
@@ -67,17 +71,34 @@ tests/test_load_data.py  parsing and data integrity tests
 - Columns with blank names (from trailing commas) are dropped. A wrong channel count raises an error.
 - No scans are excluded.
 
+## Calibration results (source scanners, 24 samples)
+
+Nested grouped CV: 6 outer folds of 4 samples; components chosen inside each training set.
+Model input is the mean of 3 scans per sample and scanner.
+
+| Target | Mean baseline | PLS | SNV + PLS |
+|---|---|---|---|
+| TLC/SUM RMSEP | 15.42 | 6.11 | **5.03** |
+| Starch/SUM RMSEP | 13.60 | **4.92** | 5.65 |
+
+Over 10 fold assignments SNV was better for TLC/SUM in 10 of 10 (median 4.92 vs 5.66).
+For Starch/SUM it was better in 6 of 10 (median 5.40 vs 5.37), which is no clear difference.
+Provisional choice: SNV + PLS for TLC/SUM, plain PLS for Starch/SUM.
+
+Leakage: a random scan split gives RMSEP 3.84 for both targets, against 5.80 (TLC/SUM)
+and 4.76 (Starch/SUM) when split by sample.
+
 ## Roadmap
 
 - [x] Loader, audit, tests
-- [ ] Grouped cross-validation, mean and PLS baselines, one alternative, leakage demonstration
+- [x] Grouped cross-validation, mean and PLS baselines, one alternative, leakage demonstration
 - [ ] Transfer to scanner 41, leave-one-standard-out
 - [ ] Metrics, bootstrap interval, failure analysis, deployment criteria
 - [ ] Saved models, inference, `predictions.csv`, full report
 
 ## AI use
 
-Claude (Anthropic) was used to explain the task and to write the loader, audit, report and tests.
+Claude (Anthropic) was used to explain the task and to write the loader, audit, calibration, report and tests.
 
 One suggestion checked: the first loader assumed the workbook was named `Reference_values.xlsx`.
 Running it raised `FileNotFoundError`, so it was changed to find the single `.xlsx` file in `data/`.
