@@ -3,7 +3,7 @@
 Predict **TLC/SUM** and **Starch/SUM** from near-infrared reflectance spectra, and decide whether an
 existing calibration can be used on a new scanner unchanged, needs correction, or needs more samples.
 
-> **Status:** audit and source calibration complete. Transfer is not tested yet, so there is no recommendation.
+> **Status:** audit, source calibration and transfer to scanner 41 complete. No recommendation yet.
 
 ## Data
 
@@ -40,6 +40,7 @@ pip install -r requirements.txt
 ```bash
 python -m src.audit      # tables and figures in outputs/
 python -m src.calibrate  # validation, leakage check
+python -m src.transfer   # correction on scanner 41
 python -m src.report     # report.html (works offline)
 python -m pytest -q
 ```
@@ -53,6 +54,7 @@ src/audit.py             audit tables and figures
 src/splits.py            grouped folds
 src/models.py            SNV, PLS, component selection
 src/calibrate.py         nested CV and leakage check
+src/transfer.py          standards, bias correction, leave-one-out
 src/report.py            HTML report
 tests/                   parsing, data, split and SNV tests
 ```
@@ -88,17 +90,34 @@ Provisional choice: SNV + PLS for TLC/SUM, plain PLS for Starch/SUM.
 Leakage: a random scan split gives RMSEP 3.84 for both targets, against 5.80 (TLC/SUM)
 and 4.76 (Starch/SUM) when split by sample.
 
+## Transfer to scanner 41
+
+Bias correction with 6 standards per fold, chosen by Kennard-Stone on source spectra.
+
+| Target | Method | RMSEP | MAE | Bias |
+|---|---|---|---|---|
+| TLC/SUM | scanner 3 | 4.59 | 3.21 | -1.49 |
+| TLC/SUM | 41 unchanged | 5.02 | 3.77 | -1.86 |
+| TLC/SUM | 41 corrected | 4.62 | 3.51 | 0.16 |
+| Starch/SUM | scanner 3 | 4.38 | 3.58 | -0.01 |
+| Starch/SUM | 41 unchanged | 5.12 | 4.17 | -0.82 |
+| Starch/SUM | 41 corrected | 5.12 | 4.16 | 0.74 |
+
+The correction gives a modest gain for TLC/SUM and none for Starch/SUM.
+By fold, the correction lowered MAE / tied / raised it in 3 / 2 / 1 folds for TLC/SUM and 2 / 2 / 2 for Starch/SUM.
+Removing one standard changes whether it helps in 0 of 36 cases (TLC/SUM) and 4 of 36 (Starch/SUM).
+
 ## Roadmap
 
 - [x] Loader, audit, tests
 - [x] Grouped cross-validation, mean and PLS baselines, one alternative, leakage demonstration
-- [ ] Transfer to scanner 41, leave-one-standard-out
+- [x] Transfer to scanner 41, leave-one-standard-out
 - [ ] Metrics, bootstrap interval, failure analysis, deployment criteria
 - [ ] Saved models, inference, `predictions.csv`, full report
 
 ## AI use
 
-Claude (Anthropic) was used to explain the task and to write the loader, audit, calibration, report and tests.
+Claude (Anthropic) was used to explain the task and to write the loader, audit, calibration, transfer, report and tests.
 
 One suggestion checked: the first loader assumed the workbook was named `Reference_values.xlsx`.
 Running it raised `FileNotFoundError`, so it was changed to find the single `.xlsx` file in `data/`.

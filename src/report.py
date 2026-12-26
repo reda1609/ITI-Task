@@ -1,4 +1,4 @@
-"""Build the offline HTML report. Run after audit and calibrate:  python -m src.report"""
+"""Build the offline HTML report. Run after audit, calibrate and transfer:  python -m src.report"""
 import base64
 from pathlib import Path
 
@@ -22,7 +22,7 @@ img{max-width:100%;background:#fff}
 </style></head><body>
 <h1>NIR calibration transfer across scanners</h1>
 <div class="status"><strong>Recommendation: not yet available.</strong>
-Source-scanner calibration is tested, but transfer to a new scanner is not, so nothing here supports a deployment decision.</div>
+Transfer to scanner 41 is tested, but uncertainty, failure analysis and deployment criteria are not finished.</div>
 
 <h2>Data</h2>
 <p>30 samples, 7 scanners, 3 scans each, 257 channels: 630 scans. 504 scans have reference values and
@@ -54,8 +54,13 @@ Component counts are chosen by grouped 5-fold CV inside each training set.</p>__
 <h3>Stability over 10 different fold assignments (RMSEP)</h3>__seeds__
 <h2>Leakage check (diagnostic only)</h2>
 <p>Same scan-level PLS model with 8 components. A random scan split shares samples between training and test.</p>__leakage__
+<h2>Transfer to scanner 41</h2>
+<p>Same held-out samples on scanners 3 and 41. Six standards per fold are chosen by Kennard-Stone
+from training samples, and only they are used to fit the bias correction.</p>__standards__
+__transfer__
+<h3>Leave one standard out</h3>__loo__
 <h2>Still to come</h2>
-<p>Prediction plot with sample IDs on hover, residuals by scanner, paired transfer comparison
+<p>Prediction plot with sample IDs on hover, residuals by scanner, bootstrap interval
 and the deployment recommendation.</p>
 </body></html>
 """
@@ -80,6 +85,9 @@ def main():
         "__byscanner__": table("cv_by_scanner"),
         "__seeds__": table("seed_check"),
         "__leakage__": table("leakage"),
+        "__standards__": table("transfer_standards"),
+        "__transfer__": table("transfer_summary"),
+        "__loo__": table("transfer_loo_summary"),
         "__join__": table("audit_join"),
         "__values__": table("audit_values"),
         "__repeats__": table("audit_repeats", rows=8),
