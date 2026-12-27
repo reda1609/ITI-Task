@@ -1,4 +1,4 @@
-"""Build the offline HTML report. Run after audit, calibrate and transfer:  python -m src.report"""
+"""Build the offline HTML report. Run after audit, calibrate, transfer, evaluate, train and predict:  python -m src.report"""
 import base64
 from pathlib import Path
 
@@ -21,8 +21,10 @@ th,td{border-bottom:1px solid var(--line);padding:.3rem .8rem;text-align:right}
 img{max-width:100%;background:#fff}
 </style></head><body>
 <h1>NIR calibration transfer across scanners</h1>
-<div class="status"><strong>Recommendation: not yet available.</strong>
-Transfer to scanner 41 is tested, but uncertainty, failure analysis and deployment criteria are not finished.</div>
+<div class="status"><strong>Recommendation: do not deploy to scanner 74 yet. Measure more reference samples on it first.</strong>
+On scanner 41, both targets pass the deployment rules with bias correction. The gain for TLC/SUM is small and
+uncertain, and there is none for Starch/SUM.<br><strong>Main limitation:</strong> 24 samples and one rehearsal scanner;
+nothing validates performance on scanner 74. Some Starch/SUM predictions are negative, which is physically impossible.</div>
 
 <h2>Data</h2>
 <p>30 samples, 7 scanners, 3 scans each, 257 channels: 630 scans. 504 scans have reference values and
@@ -59,9 +61,19 @@ Component counts are chosen by grouped 5-fold CV inside each training set.</p>__
 from training samples, and only they are used to fit the bias correction.</p>__standards__
 __transfer__
 <h3>Leave one standard out</h3>__loo__
+<h2>Uncertainty on scanner 41</h2>
+<p>Corrected minus unchanged MAE, 95% bootstrap interval over sample IDs. Negative favours correction.</p>__bootstrap__
+<h2>Deployment rules</h2>
+<p>RMSEP at most 1.2 times source RMSEP, absolute bias at most 0.5 times source RMSEP, better than the training mean,
+and still passing when any standard is removed. These were proposed before any model was fitted.</p>__criteria__
+<h2>Review flags</h2>
+<p>Rules: repeat disagreement, PLS residual Q or T² above the 95th percentile of training data, or a prediction outside
+the training range. They fire often and catch large errors only weakly.</p>__flags__
+<h2>Failure investigation</h2>
+<p>Sample 11 (TLC/SUM) and sample 22 (Starch/SUM) are under-predicted on every scanner, so the error follows the sample.</p>__failure__
+<h2>Blind predictions</h2>__blind__
 <h2>Still to come</h2>
-<p>Prediction plot with sample IDs on hover, residuals by scanner, bootstrap interval
-and the deployment recommendation.</p>
+<p>Prediction plot with sample IDs on hover and residuals by scanner.</p>
 </body></html>
 """
 
@@ -80,14 +92,19 @@ def figure(name, alt):
 
 def main():
     parts = {
+        "__standards__": table("transfer_standards"),
+        "__transfer__": table("transfer_summary"),
+        "__loo__": table("transfer_loo_summary"),
         "__splits__": table("splits"),
         "__summary__": table("cv_summary"),
         "__byscanner__": table("cv_by_scanner"),
         "__seeds__": table("seed_check"),
         "__leakage__": table("leakage"),
-        "__standards__": table("transfer_standards"),
-        "__transfer__": table("transfer_summary"),
-        "__loo__": table("transfer_loo_summary"),
+        "__bootstrap__": table("bootstrap"),
+        "__criteria__": table("criteria"),
+        "__flags__": table("flag_rates"),
+        "__failure__": table("failure"),
+        "__blind__": '<div class="wrap">' + pd.read_csv("predictions.csv").to_html(index=False, border=0) + "</div>",
         "__join__": table("audit_join"),
         "__values__": table("audit_values"),
         "__repeats__": table("audit_repeats", rows=8),
