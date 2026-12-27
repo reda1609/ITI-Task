@@ -39,6 +39,8 @@ pip install -r requirements.txt
 
 ## Reproduce
 
+`python -m src.run_all` runs every step. See `Instructions.md` for inference and tracing.
+
 ```bash
 python -m src.audit      # tables and figures in outputs/
 python -m src.calibrate  # validation, leakage check
@@ -64,7 +66,9 @@ src/flags.py             review rules
 src/evaluate.py          bootstrap, failure trace, criteria
 src/train.py             freeze and save the model
 src/predict.py           inference without reference values
-src/report.py            HTML report
+src/report.py            interactive HTML report
+src/run_all.py           runs every step
+src/trace.py             trace one prediction
 tests/                   parsing, data, split and SNV tests
 ```
 
@@ -146,7 +150,7 @@ of the model.
 - [x] Transfer to scanner 41, leave-one-standard-out
 - [x] Metrics, bootstrap interval, failure analysis, deployment criteria
 - [x] Saved models, inference, `predictions.csv`
-- [ ] Interactive plots in the report, `Instructions.md`
+- [x] Interactive report, `Instructions.md`
 
 ## AI use
 
